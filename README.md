@@ -18,22 +18,75 @@ Based on *A simple IPv4 calculator* v0.3 by Massimo A. Santin.
 
 ## 1. Installation
 
-1. Open the **HP Connectivity Kit** and connect the calculator.
-2. Drag the `IP Caculator.hpappdir` folder onto the calculator's **Application Library**.
+1. Open the **HP Connectivity Kit** and connect the calculator (or start the emulator).
+2. Drag the `IP Caculator.hpappdir` folder onto the calculator's **Application Library**. Replace the old version if asked.
 3. On the calculator, press **Apps** and select **IP Caculator**.
 
-To update the program from source: in the Connectivity Kit, open **Application Library → IP Caculator → Program**, replace its contents with `src/IP Caculator.txt`, and save (Ctrl+S). The calculator checks the syntax when it receives the program.
+> Use the app from **Home view**.
 
-> The app must be used from **Home view**. It does not work correctly in CAS view.
+### Source files
+
+| File | Purpose |
+|------|---------|
+| `src/ipcalc.py` | All the code (Python) |
+| `src/build_prgm.py` | Builds `IP Caculator.hpappdir/IP Caculator.hpappprgm` from `ipcalc.py` |
+| `src/make_icon.py` | Generates the 38×38 `icon.png` |
+
+After editing `ipcalc.py`, run `python3 src/build_prgm.py`, then drag the app folder onto the calculator again. The build wraps the code in `#PYTHON IPApp … #END` and adds `EXPORT START()` with `PYTHON(IPApp)`.
+
+------|---------|
+| `src/main.py` | The app's main program. It only starts the app: `from ipcalc import main; main()` |
+| `src/ipcalc.py` | All the code |
+| `IP Caculator.hpappdir/icon.png` | 38×38 app icon |
+
+1. On the calculator, press **Apps**, highlight **Python**, tap **Save** and name the new app (for example `IPCalc`).
+2. In the **HP Connectivity Kit**, find the new app under the calculator's **Application Library**.
+3. Right-click it → **Add file** → add `src/main.py` and `src/ipcalc.py`. Replace the app's existing `main.py` if it has one.
+4. Right-click it → **Add app icon** → choose `IP Caculator.hpappdir/icon.png`.
+5. On the calculator, press **Apps**, highlight the app and tap **Start**.
+
+> Use the app from **Home view**.
 
 ---
 
 ## 2. Input
 
-When the app opens, it asks for the first IP. Each IP has two fields:
+The code is Python. Screens and the soft menu are drawn with PPL commands sent through `hpprime.eval`.
 
-| Field | Format | Example |
-|-------|--------|---------|
+When the app opens, it asks for the first IP in the terminal. Each IP has two prompts:
+
+| Prompt | Format | Example |
+|--------|--------|---------|
+| **IP** | Dotted IPv4 address | `192.168.1.10` |
+| **Mask** | Dotted mask **or** prefix length | `255.255.255.0`, `24` or `/24` |
+
+- Pressing **Enter** on an empty prompt keeps the default shown in `[brackets]`. For example, a new IP reuses the previous mask. If there is no default, an empty prompt cancels.
+- Invalid input (octet outside 0–255, wrong number of parts, non-contiguous mask such as `255.0.255.0`) is rejected and asked again.
+
+-------|--------|---------|
+| **IP address** | Dotted IPv4 address | `192.168.1.10` |
+| **Mask** | Dotted mask **or** prefix length | `255.255.255.0`, `24` or `/24` |
+
+| Key | Action |
+|-----|--------|
+| `0`–`9`, `.`, `÷` (for `/`) | Type |
+| **Del** | Delete one character |
+| **Enter** | Next field / OK |
+| **Up/Down** or tap a field | Switch field |
+| **Esc** / **Cancel** | Cancel |
+
+- A grey value is a default (for example the previous mask). Typing replaces it, and Enter keeps it.
+- On the main screen, pressing a **number key** starts a new IP with that digit already typed.
+- Invalid input (octet outside 0–255, wrong number of parts, non-contiguous mask such as `255.0.255.0`) shows a red message on the form.
+
+--------|--------|---------|
+| **IP** | Dotted IPv4 address | `192.168.1.10` |
+| **Mask** | Dotted mask **or** prefix length | `255.255.255.0`, `24` or `/24` |
+
+- Pressing **Enter** on an empty prompt keeps the default shown in `[brackets]`. For example, a new IP reuses the previous mask. If there is no default, an empty prompt cancels.
+- Invalid input (octet outside 0–255, wrong number of parts, non-contiguous mask such as `255.0.255.0`) is rejected and asked again.
+
+-------|--------|---------|
 | **IP** | List of four octets | `{192,168,1,1}` |
 | **Mask** | List of four octets, **or** a prefix length (number of bits) | `{255,255,255,0}` or `24` |
 
@@ -56,7 +109,7 @@ IP Calculator                 3 IP(s)
 
 | Menu / key | Action |
 |------------|--------|
-| **+** (or the `+` key) | Add another IP + mask (pre-filled with the last one) |
+| **+** (or the `+` key) | Add another IP + mask (pre-filled with the last mask) |
 | **Edit** | Edit the selected IP |
 | **Del** (or `Del` key) | Delete the selected IP |
 | **Info** (or `Enter`) | Full details of the selected IP |
@@ -85,17 +138,18 @@ Use **Up/Down** to scroll, **Back**/`Esc` to return.
 ### Info: IP details
 
 ```
-Address   192.168.1.1
-Netmask   255.255.255.0 → 24
-Wildcard  0.0.0.255
+Address       192.168.1.1
+Netmask       255.255.255.0 → 24
+Wildcard      0.0.0.255
 
-Network   192.168.1.0/24
-HostMin   192.168.1.1
-HostMax   192.168.1.254
-Broadcast 192.168.1.255
-Hosts     254
+Network       192.168.1.0/24
+First usable  192.168.1.1
+Last usable   192.168.1.254
+Broadcast     192.168.1.255
+Usable hosts  254
 
-Result in L0
+Saved to L0. After exit, type in Home:
+L0(5) Network  L0(8) Bcast  L0(9) Hosts
 ```
 
 | Line | Meaning |
@@ -104,10 +158,10 @@ Result in L0
 | **Netmask** | Subnet mask and its prefix length |
 | **Wildcard** | Inverse of the netmask |
 | **Network** | Network address with prefix length (`IP AND mask`) |
-| **HostMin** | First usable host (network + 1) |
-| **HostMax** | Last usable host (broadcast − 1) |
+| **First usable** | First usable host address (network + 1) |
+| **Last usable** | Last usable host address (broadcast − 1) |
 | **Broadcast** | Broadcast address (`IP OR wildcard`) |
-| **Hosts** | Number of usable hosts, 2^(32 − prefix) − 2 |
+| **Usable hosts** | Number of usable hosts, 2^(32 − prefix) − 2 |
 
 ---
 
@@ -116,16 +170,26 @@ Result in L0
 Opening **Info** for an IP also saves its results to list **L0**:
 
 ```
-L0 = {ip, mask, cidr, wildcard, network, hostmin, hostmax, broadcast, numhosts}
+L0 = {ip, mask, prefix, wildcard, network, first_usable, last_usable, broadcast, usable_hosts}
+       1   2     3       4         5        6             7            8          9
 ```
 
-The app temporarily sets the integer settings to hexadecimal, 32 bits, unsigned while it calculates, and restores your previous **Base**, **Bits** and **Signed** settings afterwards.
+Examples in Home view, after leaving the app:
+
+| Input | Result |
+|-------|--------|
+| `L0(5)` | Network address, e.g. `{192,168,1,0}` |
+| `L0(9)` | Number of usable hosts, e.g. `254` |
+| `L0(1,4)` | Last octet of the IP, e.g. `2` |
+| `L0(9) ≥ 50` | `1` if the subnet has room for 50 hosts |
+
+L0 is overwritten each time you open **Info**. Copy it to another list (`L0▶L1`) to keep it.
 
 ---
 
 ## 5. Notes
 
 - Two IPs count as being in the same subnet only if they have the same network address **and** the same prefix length. For example, `10.1.1.1/16` and `10.2.2.2/8` are in different groups.
-- For `/31` (point-to-point, RFC 3021) the app shows 2 hosts. For `/32` it shows 1 host. HostMin/HostMax are then the network and broadcast addresses.
+- For `/31` (point-to-point, RFC 3021) the app shows 2 hosts. For `/32` it shows 1 host. First/Last usable are then the network and broadcast addresses.
 - The IP list is kept only while the app is running.
-- After changing the source, update the app's program as described in [Installation](#1-installation).
+- The icon is `IP Caculator.hpappdir/icon.png` (38×38). Regenerate it with `python3 src/make_icon.py icon.png`.
