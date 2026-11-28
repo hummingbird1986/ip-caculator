@@ -1,6 +1,7 @@
 // IP Caculator - multi-IP subnet calculator for the HP Prime (HP PPL)
 // Main screen menu: [+] [Edit] [Del] [Info] [Calc] [Quit]
-// Keys: + add, Enter info, Del delete, Up/Down select, Help manual, Esc quit
+// Keys: + add, Enter info, Del delete, Up/Down select, Help manual
+// Only the Quit soft key leaves the app (Esc/Apps/Home are ignored on the main screen).
 // All maths uses ordinary real numbers (no Base/Bits settings).
 // An entry is a list {o1,o2,o3,o4,prefix}.
 
@@ -143,8 +144,11 @@ END;
 LOCAL TITLEBAR(zt)
 BEGIN
  RECT_P();
- RECT_P(G0,0,0,319,17,RGB(0,70,140),RGB(0,70,140));
- TEXTOUT_P(zt,G0,4,3,2,RGB(255,255,255));
+ // light grey bar like the system title bars
+ RECT_P(G0,0,0,319,8,RGB(236,236,236),RGB(236,236,236));
+ RECT_P(G0,0,9,319,16,RGB(218,218,218),RGB(218,218,218));
+ RECT_P(G0,0,17,319,17,RGB(160,160,160),RGB(160,160,160));
+ TEXTOUT_P(zt,G0,4,3,2,RGB(0,0,0));
 END;
 
 // is this WAIT(-1) result a finished tap (click or long click)?
@@ -212,7 +216,7 @@ BEGIN
  LOCAL zen, zc;
  zn:=SIZE(zents);
  TITLEBAR("IP Calculator");
- TEXTOUT_P(N2S(zn)+" IP(s)",G0,260,3,2,RGB(255,255,255));
+ TEXTOUT_P(N2S(zn)+" IP(s)",G0,260,3,2,RGB(70,70,70));
  TEXTOUT_P("#",G0,4,20,1,RGB(110,110,110));
  TEXTOUT_P("IP / prefix",G0,30,20,1,RGB(110,110,110));
  TEXTOUT_P("Network",G0,190,20,1,RGB(110,110,110));
@@ -271,7 +275,7 @@ BEGIN
    {"Info, Enter","details of the selected IP"},
    {"Calc","group all IPs by subnet"},
    {"Up / Down","select (or tap a row)"},
-   {"Quit, Esc","leave the app"},
+   {"Quit","leave the app"},
    "",
    "*Input screen",
    {"0-9  .","type the address"},
@@ -390,65 +394,55 @@ END;
 
 // draw the input screen. zv: {iptext, masktext}, zf: active field 1/2,
 // zfr: {fresh1, fresh2} (1 = grey default that the first key replaces)
-// white card for the result area with a coloured bar on the left
+// white result box with a thin border of colour zcol
 LOCAL CARD(zcol)
 BEGIN
- RECT_P(G0,8,134,311,186,RGB(205,210,220),RGB(255,255,255));
- RECT_P(G0,8,134,12,186,zcol,zcol);
+ RECT_P(G0,8,134,311,186,zcol,RGB(255,255,255));
 END;
 
 LOCAL DRAWFORM(zttl, zv, zf, zfr)
 BEGIN
- LOCAL zi, ztop, zcol, zs;
- LOCAL zfill, zlab, zip, zp;
- LOCAL zc;
+ LOCAL zi, ztop, zfill, zs;
+ LOCAL zip, zp, zc;
  TITLEBAR(zttl);
- // white background
+ // white background, black labels (like INPUT)
  RECT_P(G0,0,18,319,219,RGB(255,255,255),RGB(255,255,255));
  FOR zi FROM 1 TO 2 DO
   ztop:=44+(zi-1)*56;
+  // active field: light blue highlight, others white
   IF zi==zf THEN
-   zcol:=RGB(0,90,200);
-   zfill:=RGB(255,255,255);
-   zlab:=RGB(0,90,200);
+   zfill:=RGB(196,222,255);
   ELSE
-   zcol:=RGB(185,190,200);
    zfill:=RGB(255,255,255);
-   zlab:=RGB(100,110,125);
   END;
   IF zi==1 THEN
-   TEXTOUT_P("IP address",G0,8,ztop-18,2,zlab);
+   TEXTOUT_P("IP address",G0,8,ztop-18,2,RGB(0,0,0));
   ELSE
-   TEXTOUT_P("Mask  (255.255.255.0 or 24)",G0,8,ztop-18,2,zlab);
+   TEXTOUT_P("Mask  (255.255.255.0 or 24)",G0,8,ztop-18,2,RGB(0,0,0));
   END;
-  RECT_P(G0,8,ztop,311,ztop+23,zcol,zcol);
-  RECT_P(G0,10,ztop+2,309,ztop+21,zfill,zfill);
+  RECT_P(G0,8,ztop,311,ztop+23,RGB(150,150,150),zfill);
   zs:=zv(zi);
-  IF zfr(zi)==1 THEN
-   IF DIM(zs)>0 THEN TEXTOUT_P(zs,G0,14,ztop+5,2,RGB(130,140,155)); END;
-  ELSE
-   IF zi==zf THEN zs:=zs+"_"; END;
-   IF DIM(zs)>0 THEN TEXTOUT_P(zs,G0,14,ztop+5,2,RGB(0,0,0)); END;
-  END;
+  // fresh value: no cursor, the first key replaces it
+  IF zfr(zi)==0 AND zi==zf THEN zs:=zs+"_"; END;
+  IF DIM(zs)>0 THEN TEXTOUT_P(zs,G0,14,ztop+5,2,RGB(0,0,0)); END;
  END;
 
- // live result card
+ // live result
  zip:=PARSEIP(zv(1));
  zp:=PARSEMASK(zv(2));
+ CARD(RGB(190,190,190));
  IF TYPE(zip)==6 AND zp>=0 THEN
   zip(5):=zp;
   zc:=CALC(zip);
-  CARD(RGB(30,150,80));
-  TEXTOUT_P("Network  "+IP2S(zc(5))+"/"+N2S(zp),G0,20,142,2,RGB(20,110,60));
-  TEXTOUT_P("Hosts "+N2S(zc(9))+"    Bcast "+IP2S(zc(8)),G0,20,162,2,RGB(60,70,85));
+  TEXTOUT_P("Network  "+IP2S(zc(5))+"/"+N2S(zp),G0,16,142,2,RGB(0,0,0));
+  TEXTOUT_P("Hosts "+N2S(zc(9))+"    Bcast "+IP2S(zc(8)),G0,16,162,2,RGB(80,80,80));
  ELSE
-  CARD(RGB(185,190,200));
-  TEXTOUT_P("Result appears here",G0,20,152,2,RGB(130,140,155));
+  TEXTOUT_P("Result appears here",G0,16,152,2,RGB(150,150,150));
  END;
 
- // hint, under a thin separator line
- RECT_P(G0,8,196,311,196,RGB(215,220,228),RGB(215,220,228));
- TEXTOUT_P("Enter: next / OK   Del: backspace   Esc: cancel",G0,8,202,1,RGB(110,110,110));
+ // help strip above the menu, like the INPUT help line
+ RECT_P(G0,0,200,319,219,RGB(228,228,228),RGB(228,228,228));
+ TEXTOUT_P("Enter: next / OK   Del: backspace   Esc: cancel",G0,6,205,1,RGB(0,0,0));
  DRAWMENU("","","","","Cancel","OK");
 END;
 
@@ -468,7 +462,7 @@ BEGIN
   DRAWFORM(zttl,zv,zf,zfr);
   IF DIM(zerr)>0 THEN
    CARD(RGB(200,40,40));
-   TEXTOUT_P(zerr,G0,20,152,2,RGB(200,40,40));
+   TEXTOUT_P(zerr,G0,16,152,2,RGB(200,40,40));
   END;
 
   zev:=WAIT(-1);
@@ -550,11 +544,12 @@ BEGIN
  zents:={};
  zcur:=1;
  zofs:=0;
+ zb:=0;
 
  zen:=ASK("Add IP #1","","24",0);
  IF TYPE(zen)==6 THEN zents(1):=zen; END;
 
- REPEAT
+ WHILE zb<>6 DO
   zn:=SIZE(zents);
   IF zcur>zn THEN zcur:=zn; END;
   IF zcur<1 THEN zcur:=1; END;
@@ -590,7 +585,6 @@ BEGIN
     END;
     IF zev==19 THEN zb:=3; END;
     IF zev==30 THEN zb:=4; END;
-    IF zev==4 THEN zb:=6; END;
     IF zev==3 THEN HELP(); END;
     IF zev==2 AND zcur>1 THEN zcur:=zcur-1; END;
     IF zev==12 AND zcur<zn THEN zcur:=zcur+1; END;
@@ -621,5 +615,5 @@ BEGIN
   END;
   IF zb==4 AND zn>0 THEN INFO(zents(zcur)); END;
   IF zb==5 AND zn>0 THEN SHOWLINES("Same Subnet",GROUPS(zents)); END;
- UNTIL zb==6;
+ END;
 END;

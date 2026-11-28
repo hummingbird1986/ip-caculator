@@ -41,9 +41,9 @@ When the app opens, it shows the input screen for the first IP:
 
 ```
  IP address
- ┃192.168.1.10_                 ┃   ← active field (blue)
+ ┃192.168.1.10_                 ┃   ← active field (light blue)
  Mask  (255.255.255.0 or 24)
- │24                            │   ← grey = default
+ │24                            │   ← no cursor = default, first key replaces it
                     [Cancel][ OK ]
 ```
 
@@ -88,7 +88,7 @@ IP Calculator                 3 IP(s)
 | **Info** (or `Enter`) | Full details of the selected IP |
 | **Calc** | Show which IPs are in the same subnet |
 | **Help** | Open the manual |
-| **Quit** (or `Esc`) | Leave the app |
+| **Quit** | Leave the app (Esc, Apps and Home do nothing here, to avoid quitting by accident) |
 
 Tap a row or use **Up/Down** to select it.
 
