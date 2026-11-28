@@ -1,0 +1,101 @@
+// Change EXPORT IPCalc() → EXPORT START()
+EXPORT START()
+BEGIN
+ LOCAL ip:={192,168,1,1};
+ LOCAL maskOrCIDR:={255,255,255,0};
+ LOCAL nip, nmask, nwildcard;
+ LOCAL mask, cidr;
+ LOCAL nnetwork, nbroadcast;
+ LOCAL network, broadcast, wildcard;
+ LOCAL hostmin, hostmax, numhosts; 
+ LOCAL PrevBase:=Base,PrevBits:=Bits,PrevSigned:=Signed;
+
+ Base:=3;
+ Bits:=32;
+ Signed:=0;
+ 
+ INPUT({ip,maskOrCIDR},
+   "IP Calculator",
+   {"IP     ", "Mask"},
+   {"IP address in list format {x,x,x,x}", "Mask in list format {x,x,x,x} or number of bits"});
+ 
+ nip:=L2N(ip);
+ mask:=R2L(maskOrCIDR);
+ nmask:=L2N(mask);
+ nwildcard:=BITNOT(nmask);
+ cidr:=ROUND(32-LN(nwildcard+1)/LN(2),0); 
+ nnetwork:=BITAND(nip,nmask);
+ nbroadcast:=BITOR(nip,nwildcard);
+
+ wildcard:=N2L(nwildcard);
+ network:=N2L(nnetwork);
+ broadcast:=N2L(nbroadcast);
+ hostmin:=N2L(nnetwork+1);
+ hostmax:=N2L(nbroadcast-1);
+ numhosts:=ROUND(2^(32-cidr)-2,0);
+
+ TEXT_CLEAR();
+ TEXT_AT(1,1, "IP Calculator");
+ TEXT_AT(3,1,"Address");
+ TEXT_AT(3,6,ip);
+ TEXT_AT(4,1,"Netmask");
+ TEXT_AT(4,6,STRING(mask)+" → "+cidr);
+ TEXT_AT(5,1,"Wildcard");
+ TEXT_AT(5,6,wildcard);
+
+ TEXT_AT(7,1,"Network");
+ TEXT_AT(7,6,STRING(network)+"/"+cidr);
+ TEXT_AT(8,1,"HostMin");
+ TEXT_AT(8,6,hostmin);
+ TEXT_AT(9,1,"HostMax");
+ TEXT_AT(9,6,hostmax);
+ TEXT_AT(10,1,"Broadcast");
+ TEXT_AT(10,6,broadcast);
+ TEXT_AT(11,1,"Hosts");
+ TEXT_AT(11,6,numhosts);
+
+ TEXT_AT(-1,1,"Result in L0");
+ TEXT_FREEZE();
+ L0:={ip,mask,cidr,wildcard,network,hostmin,hostmax,broadcast,numhosts};
+ WAIT();
+ Base:=PrevBase;
+ Bits:=PrevBits;
+ Signed:=PrevSigned;
+ RETURN;
+END;
+
+// Supporting functions remain LOCAL
+LOCAL L2N(l)
+BEGIN
+ LOCAL n:=#0;
+ LOCAL t,i;
+ FOR i FROM 1 TO 4 DO
+   t:=l(i);
+   n:=BITSL(n,8);
+   n:=n+R→B(t);
+ END;
+ RETURN n;
+END;
+
+LOCAL R2L(r)
+BEGIN
+ IF TYPE(r)=6 THEN
+  RETURN r;
+ ELSE
+  LOCAL n:=BITSL(#FFFFFFFFh,32-r);
+  RETURN N2L(n);  
+ END; 
+END;
+
+LOCAL N2L(n)
+BEGIN
+ LOCAL l:={0,0,0,0};
+ LOCAL t:=#0;
+ LOCAL i;
+ FOR i FROM 1 TO 4 DO
+  t:=B→R(BITAND(n,#FFh));
+  l(4-i+1):=t;
+  n:=BITSR(n,8);
+ END;
+ RETURN l; 
+END;
