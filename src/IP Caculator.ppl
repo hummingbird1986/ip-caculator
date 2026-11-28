@@ -337,7 +337,7 @@ END;
 // white card for the result area with a coloured bar on the left
 LOCAL CARD(zcol)
 BEGIN
- RECT_P(G0,8,134,311,186,RGB(200,210,225),RGB(255,255,255));
+ RECT_P(G0,8,134,311,186,RGB(205,210,220),RGB(255,255,255));
  RECT_P(G0,8,134,12,186,zcol,zcol);
 END;
 
@@ -347,16 +347,16 @@ BEGIN
  LOCAL zfill, zlab, zip, zp;
  LOCAL zc;
  TITLEBAR(zttl);
- // light blue-grey background
- RECT_P(G0,0,18,319,219,RGB(236,242,250),RGB(236,242,250));
+ // white background
+ RECT_P(G0,0,18,319,219,RGB(255,255,255),RGB(255,255,255));
  FOR zi FROM 1 TO 2 DO
   ztop:=44+(zi-1)*56;
   IF zi==zf THEN
    zcol:=RGB(0,90,200);
-   zfill:=RGB(228,240,255);
+   zfill:=RGB(255,255,255);
    zlab:=RGB(0,90,200);
   ELSE
-   zcol:=RGB(185,195,210);
+   zcol:=RGB(185,190,200);
    zfill:=RGB(255,255,255);
    zlab:=RGB(100,110,125);
   END;
@@ -386,13 +386,13 @@ BEGIN
   TEXTOUT_P("Network  "+IP2S(zc(5))+"/"+N2S(zp),G0,20,142,2,RGB(20,110,60));
   TEXTOUT_P("Hosts "+N2S(zc(9))+"    Bcast "+IP2S(zc(8)),G0,20,162,2,RGB(60,70,85));
  ELSE
-  CARD(RGB(185,195,210));
+  CARD(RGB(185,190,200));
   TEXTOUT_P("Result appears here",G0,20,152,2,RGB(130,140,155));
  END;
 
- // hint strip
- RECT_P(G0,0,196,319,219,RGB(220,229,242),RGB(220,229,242));
- TEXTOUT_P("Enter: next / OK   Del: backspace   Esc: cancel",G0,8,202,1,RGB(70,90,120));
+ // hint, under a thin separator line
+ RECT_P(G0,8,196,311,196,RGB(215,220,228),RGB(215,220,228));
+ TEXTOUT_P("Enter: next / OK   Del: backspace   Esc: cancel",G0,8,202,1,RGB(110,110,110));
  DRAWMENU("","","","","Cancel","OK");
 END;
 
