@@ -1,0 +1,567 @@
+// IP Caculator - multi-IP subnet calculator for the HP Prime (HP PPL)
+// Main screen menu: [+] [Edit] [Del] [Info] [Calc] [Quit]
+// Keys: + add, Enter info, Del delete, Up/Down select, Esc quit
+// All maths uses ordinary real numbers (no Base/Bits settings).
+// An entry is a list {o1,o2,o3,o4,prefix}.
+
+// ---------- numbers and strings ----------
+
+// non-negative whole number -> string, independent of display format
+LOCAL N2S(zv)
+BEGIN
+ LOCAL zx, zs, zd;
+ zx:=ROUND(ABS(zv),0);
+ IF zx==0 THEN RETURN "0"; END;
+ zs:="";
+ WHILE zx>0 DO
+  zd:=zx MOD 10;
+  zs:=MID("0123456789",zd+1,1)+zs;
+  zx:=FLOOR(zx/10);
+ END;
+ RETURN zs;
+END;
+
+// list whose first 4 items are octets -> "a.b.c.d"
+LOCAL IP2S(za)
+BEGIN
+ RETURN N2S(za(1))+"."+N2S(za(2))+"."+N2S(za(3))+"."+N2S(za(4));
+END;
+
+// "a.b.c.d" -> {a,b,c,d}, or 0 if invalid
+LOCAL PARSEIP(zs)
+BEGIN
+ LOCAL zr, zv, znd, zk;
+ LOCAL zch, zd;
+ zr:={};
+ zv:=0;
+ znd:=0;
+ FOR zk FROM 1 TO DIM(zs) DO
+  zch:=MID(zs,zk,1);
+  IF zch=="." THEN
+   IF znd==0 THEN RETURN 0; END;
+   zr(SIZE(zr)+1):=zv;
+   zv:=0;
+   znd:=0;
+  ELSE
+   zd:=INSTRING("0123456789",zch);
+   IF zd==0 THEN RETURN 0; END;
+   zv:=zv*10+zd-1;
+   znd:=znd+1;
+   IF znd>3 OR zv>255 THEN RETURN 0; END;
+  END;
+ END;
+ IF znd==0 THEN RETURN 0; END;
+ zr(SIZE(zr)+1):=zv;
+ IF SIZE(zr)<>4 THEN RETURN 0; END;
+ RETURN zr;
+END;
+
+// "24", "/24" or "255.255.255.0" -> prefix 0-32, or -1 if invalid
+LOCAL PARSEMASK(zs)
+BEGIN
+ LOCAL zt, zm, zp, zk;
+ LOCAL zj, zo, znb, zdone;
+ LOCAL zd;
+ zt:=zs;
+ IF DIM(zt)>0 THEN
+  IF MID(zt,1,1)=="/" THEN zt:=MID(zt,2,DIM(zt)-1); END;
+ END;
+ IF DIM(zt)==0 THEN RETURN -1; END;
+ zp:=0;
+ IF INSTRING(zt,".")==0 THEN
+  IF DIM(zt)>2 THEN RETURN -1; END;
+  FOR zk FROM 1 TO DIM(zt) DO
+   zd:=INSTRING("0123456789",MID(zt,zk,1));
+   IF zd==0 THEN RETURN -1; END;
+   zp:=zp*10+zd-1;
+  END;
+  IF zp>32 THEN RETURN -1; END;
+  RETURN zp;
+ END;
+ zm:=PARSEIP(zt);
+ IF TYPE(zm)<>6 THEN RETURN -1; END;
+ zdone:=0;
+ FOR zk FROM 1 TO 4 DO
+  zo:=zm(zk);
+  znb:=-1;
+  FOR zj FROM 0 TO 8 DO
+   IF zo==256-2^(8-zj) THEN znb:=zj; END;
+  END;
+  IF znb<0 THEN RETURN -1; END;
+  IF zdone==1 AND zo<>0 THEN RETURN -1; END;
+  zp:=zp+znb;
+  IF zo<255 THEN zdone:=1; END;
+ END;
+ RETURN zp;
+END;
+
+// entry -> {ip, mask, prefix, wildcard, network, first, last, broadcast, hosts}
+LOCAL CALC(zen)
+BEGIN
+ LOCAL zp, zadr, zmsk, zwld;
+ LOCAL znt, zbc, zfst, zlst;
+ LOCAL zk, znb, zblk, zhosts;
+ zp:=zen(5);
+ zadr:={zen(1),zen(2),zen(3),zen(4)};
+ zmsk:={0,0,0,0};
+ zwld:={0,0,0,0};
+ znt:={0,0,0,0};
+ zbc:={0,0,0,0};
+ FOR zk FROM 1 TO 4 DO
+  znb:=MIN(MAX(zp-8*(zk-1),0),8);
+  zblk:=2^(8-znb);
+  zmsk(zk):=256-zblk;
+  zwld(zk):=zblk-1;
+  znt(zk):=FLOOR(zadr(zk)/zblk)*zblk;
+  zbc(zk):=znt(zk)+zblk-1;
+ END;
+ zfst:=znt;
+ zlst:=zbc;
+ IF zp<=30 THEN
+  zfst(4):=znt(4)+1;
+  zlst(4):=zbc(4)-1;
+  zhosts:=2^(32-zp)-2;
+ ELSE
+  // /31 point-to-point (RFC 3021), /32 single host
+  zhosts:=2^(32-zp);
+ END;
+ RETURN {zadr,zmsk,zp,zwld,znt,zfst,zlst,zbc,zhosts};
+END;
+
+LOCAL DELAT(zl, zk)
+BEGIN
+ LOCAL zr, zj;
+ zr:={};
+ FOR zj FROM 1 TO SIZE(zl) DO
+  IF zj<>zk THEN zr(SIZE(zr)+1):=zl(zj); END;
+ END;
+ RETURN zr;
+END;
+
+// ---------- screens ----------
+
+LOCAL TITLEBAR(zt)
+BEGIN
+ RECT_P();
+ RECT_P(G0,0,0,319,17,RGB(0,70,140),RGB(0,70,140));
+ TEXTOUT_P(zt,G0,4,3,2,RGB(255,255,255));
+END;
+
+// is this WAIT(-1) result a finished tap (click or long click)?
+LOCAL ISTAP(zev)
+BEGIN
+ IF TYPE(zev)<>6 THEN RETURN 0; END;
+ IF SIZE(zev)<3 THEN RETURN 0; END;
+ IF zev(1)==3 OR zev(1)==7 THEN RETURN 1; END;
+ RETURN 0;
+END;
+
+// scrollable text screen. Items: string, or {label,value}.
+// A string starting with "*" is drawn in blue.
+LOCAL SHOWLINES(zttl, ztxt)
+BEGIN
+ LOCAL zscr, zn, zi, zk;
+ LOCAL zy, zs, zev, zb;
+ zscr:=0;
+ zn:=SIZE(ztxt);
+ REPEAT
+  TITLEBAR(zttl);
+  FOR zi FROM 1 TO 12 DO
+   zk:=zscr+zi;
+   IF zk<=zn THEN
+    zy:=22+(zi-1)*16;
+    zs:=ztxt(zk);
+    IF TYPE(zs)==6 THEN
+     TEXTOUT_P(zs(1),G0,4,zy,2,RGB(110,110,110));
+     TEXTOUT_P(zs(2),G0,100,zy,2,RGB(0,0,0));
+    ELSE
+     IF DIM(zs)>0 THEN
+      IF MID(zs,1,1)=="*" THEN
+       TEXTOUT_P(MID(zs,2,DIM(zs)-1),G0,4,zy,2,RGB(0,90,200));
+      ELSE
+       TEXTOUT_P(zs,G0,4,zy,2,RGB(0,0,0));
+      END;
+     END;
+    END;
+   END;
+  END;
+  IF zscr>0 THEN TEXTOUT_P("▲",G0,306,22,2,RGB(110,110,110)); END;
+  IF zscr+12<zn THEN TEXTOUT_P("▼",G0,306,198,2,RGB(110,110,110)); END;
+  DRAWMENU("","","","","","Back");
+
+  zev:=WAIT(-1);
+  zb:=0;
+  IF ISTAP(zev) THEN
+   IF zev(3)>=220 AND zev(2)>=265 THEN zb:=6; END;
+  ELSE
+   IF TYPE(zev)<>6 THEN
+    IF zev==4 OR zev==30 THEN zb:=6; END;
+    IF zev==2 AND zscr>0 THEN zscr:=zscr-1; END;
+    IF zev==12 AND zscr+12<zn THEN zscr:=zscr+1; END;
+   END;
+  END;
+ UNTIL zb==6;
+END;
+
+LOCAL DRAWMAIN(zents, zcur, zofs)
+BEGIN
+ LOCAL zn, zi, zk, zy;
+ LOCAL zen, zc;
+ zn:=SIZE(zents);
+ TITLEBAR("IP Calculator");
+ TEXTOUT_P(N2S(zn)+" IP(s)",G0,260,3,2,RGB(255,255,255));
+ TEXTOUT_P("#",G0,4,20,1,RGB(110,110,110));
+ TEXTOUT_P("IP / prefix",G0,30,20,1,RGB(110,110,110));
+ TEXTOUT_P("Network",G0,190,20,1,RGB(110,110,110));
+ IF zn==0 THEN
+  TEXTOUT_P("No IPs yet. Tap + or type a number.",G0,30,100,2,RGB(110,110,110));
+ END;
+ FOR zi FROM 1 TO 11 DO
+  zk:=zofs+zi;
+  IF zk<=zn THEN
+   zy:=36+(zi-1)*16;
+   IF zk==zcur THEN
+    RECT_P(G0,0,zy-1,319,zy+14,RGB(200,225,255),RGB(200,225,255));
+   END;
+   zen:=zents(zk);
+   zc:=CALC(zen);
+   TEXTOUT_P(N2S(zk),G0,4,zy,2,RGB(0,0,0));
+   TEXTOUT_P(IP2S(zen)+"/"+N2S(zen(5)),G0,30,zy,2,RGB(0,0,0));
+   TEXTOUT_P(IP2S(zc(5)),G0,190,zy,2,RGB(110,110,110));
+  END;
+ END;
+ IF zofs>0 THEN TEXTOUT_P("▲",G0,306,20,1,RGB(110,110,110)); END;
+ IF zofs+11<zn THEN TEXTOUT_P("▼",G0,306,208,1,RGB(110,110,110)); END;
+ DRAWMENU("+","Edit","Del","Info","Calc","Quit");
+END;
+
+// details of one entry
+LOCAL INFO(zen)
+BEGIN
+ LOCAL zc;
+ zc:=CALC(zen);
+ SHOWLINES("IP Details",
+  {{"Address",IP2S(zc(1))},
+   {"Netmask",IP2S(zc(2))+" → "+N2S(zc(3))},
+   {"Wildcard",IP2S(zc(4))},
+   "",
+   {"Network",IP2S(zc(5))+"/"+N2S(zc(3))},
+   {"First usable",IP2S(zc(6))},
+   {"Last usable",IP2S(zc(7))},
+   {"Broadcast",IP2S(zc(8))},
+   {"Usable hosts",N2S(zc(9))}});
+END;
+
+// group entries by network address + prefix; returns lines for SHOWLINES
+LOCAL GROUPS(zents)
+BEGIN
+ LOCAL zgk, zgp, zgn, zgm;
+ LOCAL zn, zk, zj, zg;
+ LOCAL zen, zc, znn, zkv;
+ LOCAL zt, zm, zshared, zalone;
+ LOCAL zres;
+ zgk:={};
+ zgp:={};
+ zgn:={};
+ zgm:={};
+ zn:=SIZE(zents);
+ FOR zk FROM 1 TO zn DO
+  zen:=zents(zk);
+  zc:=CALC(zen);
+  znn:=zc(5);
+  zkv:=((znn(1)*256+znn(2))*256+znn(3))*256+znn(4);
+  zg:=0;
+  FOR zj FROM 1 TO SIZE(zgk) DO
+   IF zgk(zj)==zkv AND zgp(zj)==zen(5) THEN zg:=zj; END;
+  END;
+  IF zg==0 THEN
+   zgk(SIZE(zgk)+1):=zkv;
+   zgp(SIZE(zgp)+1):=zen(5);
+   zgn(SIZE(zgn)+1):=znn;
+   zgm(SIZE(zgm)+1):={zk};
+  ELSE
+   zt:=zgm(zg);
+   zt(SIZE(zt)+1):=zk;
+   zgm(zg):=zt;
+  END;
+ END;
+
+ zshared:=0;
+ zalone:=0;
+ FOR zg FROM 1 TO SIZE(zgm) DO
+  IF SIZE(zgm(zg))>=2 THEN zshared:=zshared+1; ELSE zalone:=zalone+1; END;
+ END;
+
+ zres:={};
+ zres(1):=N2S(zn)+" IPs in "+N2S(SIZE(zgm))+" subnet(s)";
+ IF zshared==0 THEN
+  zres(SIZE(zres)+1):="No two IPs are in the same subnet.";
+ END;
+ // every subnet gets its own heading: shared subnets first (pass 1),
+ // then subnets with a single IP (pass 2)
+ FOR zk FROM 1 TO 2 DO
+  FOR zg FROM 1 TO SIZE(zgm) DO
+   zt:=zgm(zg);
+   IF (zk==1 AND SIZE(zt)>=2) OR (zk==2 AND SIZE(zt)==1) THEN
+    zres(SIZE(zres)+1):="";
+    IF SIZE(zt)==1 THEN
+     zres(SIZE(zres)+1):="*"+IP2S(zgn(zg))+"/"+N2S(zgp(zg))+"   (1 IP)";
+    ELSE
+     zres(SIZE(zres)+1):="*"+IP2S(zgn(zg))+"/"+N2S(zgp(zg))+"   ("+N2S(SIZE(zt))+" IPs)";
+    END;
+    FOR zj FROM 1 TO SIZE(zt) DO
+     zm:=zt(zj);
+     zres(SIZE(zres)+1):="    #"+N2S(zm)+"   "+IP2S(zents(zm));
+    END;
+   END;
+  END;
+ END;
+ RETURN zres;
+END;
+
+// ---------- input screen ----------
+
+// key code -> typed character ("0"-"9", "."), or "" for other keys
+LOCAL KEYCH(zkey)
+BEGIN
+ LOCAL zcodes, zi;
+ zcodes:={47,42,43,44,37,38,39,32,33,34,48};
+ FOR zi FROM 1 TO 11 DO
+  IF zcodes(zi)==zkey THEN RETURN MID("0123456789.",zi,1); END;
+ END;
+ RETURN "";
+END;
+
+// draw the input screen. zv: {iptext, masktext}, zf: active field 1/2,
+// zfr: {fresh1, fresh2} (1 = grey default that the first key replaces)
+// white card for the result area with a coloured bar on the left
+LOCAL CARD(zcol)
+BEGIN
+ RECT_P(G0,8,134,311,186,RGB(200,210,225),RGB(255,255,255));
+ RECT_P(G0,8,134,12,186,zcol,zcol);
+END;
+
+LOCAL DRAWFORM(zttl, zv, zf, zfr)
+BEGIN
+ LOCAL zi, ztop, zcol, zs;
+ LOCAL zfill, zlab, zip, zp;
+ LOCAL zc;
+ TITLEBAR(zttl);
+ // light blue-grey background
+ RECT_P(G0,0,18,319,219,RGB(236,242,250),RGB(236,242,250));
+ FOR zi FROM 1 TO 2 DO
+  ztop:=44+(zi-1)*56;
+  IF zi==zf THEN
+   zcol:=RGB(0,90,200);
+   zfill:=RGB(228,240,255);
+   zlab:=RGB(0,90,200);
+  ELSE
+   zcol:=RGB(185,195,210);
+   zfill:=RGB(255,255,255);
+   zlab:=RGB(100,110,125);
+  END;
+  IF zi==1 THEN
+   TEXTOUT_P("IP address",G0,8,ztop-18,2,zlab);
+  ELSE
+   TEXTOUT_P("Mask  (255.255.255.0 or 24)",G0,8,ztop-18,2,zlab);
+  END;
+  RECT_P(G0,8,ztop,311,ztop+23,zcol,zcol);
+  RECT_P(G0,10,ztop+2,309,ztop+21,zfill,zfill);
+  zs:=zv(zi);
+  IF zfr(zi)==1 THEN
+   IF DIM(zs)>0 THEN TEXTOUT_P(zs,G0,14,ztop+5,2,RGB(130,140,155)); END;
+  ELSE
+   IF zi==zf THEN zs:=zs+"_"; END;
+   IF DIM(zs)>0 THEN TEXTOUT_P(zs,G0,14,ztop+5,2,RGB(0,0,0)); END;
+  END;
+ END;
+
+ // live result card
+ zip:=PARSEIP(zv(1));
+ zp:=PARSEMASK(zv(2));
+ IF TYPE(zip)==6 AND zp>=0 THEN
+  zip(5):=zp;
+  zc:=CALC(zip);
+  CARD(RGB(30,150,80));
+  TEXTOUT_P("Network  "+IP2S(zc(5))+"/"+N2S(zp),G0,20,142,2,RGB(20,110,60));
+  TEXTOUT_P("Hosts "+N2S(zc(9))+"    Bcast "+IP2S(zc(8)),G0,20,162,2,RGB(60,70,85));
+ ELSE
+  CARD(RGB(185,195,210));
+  TEXTOUT_P("Result appears here",G0,20,152,2,RGB(130,140,155));
+ END;
+
+ // hint strip
+ RECT_P(G0,0,196,319,219,RGB(220,229,242),RGB(220,229,242));
+ TEXTOUT_P("Enter: next / OK   Del: backspace   Esc: cancel",G0,8,202,1,RGB(70,90,120));
+ DRAWMENU("","","","","Cancel","OK");
+END;
+
+// input screen; returns an entry {o1,o2,o3,o4,prefix} or 0 if cancelled.
+// zfresh=1 shows the IP as a grey default (used by Edit).
+LOCAL ASK(zttl, zipdef, zmdef, zfresh)
+BEGIN
+ LOCAL zv, zfr, zf, zerr;
+ LOCAL zev, zb, zkey, zch;
+ LOCAL zip, zp, zy, zs;
+ zv:={zipdef,zmdef};
+ zfr:={0,1};
+ IF zfresh==1 AND DIM(zipdef)>0 THEN zfr(1):=1; END;
+ zf:=1;
+ zerr:="";
+ REPEAT
+  DRAWFORM(zttl,zv,zf,zfr);
+  IF DIM(zerr)>0 THEN
+   CARD(RGB(200,40,40));
+   TEXTOUT_P(zerr,G0,20,152,2,RGB(200,40,40));
+  END;
+
+  zev:=WAIT(-1);
+  zb:=0;
+  zkey:=-1;
+  IF ISTAP(zev) THEN
+   zy:=zev(3);
+   IF zy>=220 THEN
+    zb:=MIN(6,FLOOR(zev(2)/53)+1);
+   ELSE
+    IF zy>=40 AND zy<=71 THEN zf:=1; END;
+    IF zy>=96 AND zy<=127 THEN zf:=2; END;
+   END;
+  ELSE
+   IF TYPE(zev)<>6 THEN zkey:=zev; END;
+  END;
+
+  IF zb==5 OR zkey==4 THEN RETURN 0; END;
+
+  zch:="";
+  IF zkey>=0 THEN zch:=KEYCH(zkey); END;
+  IF DIM(zch)>0 THEN
+   IF zfr(zf)==1 THEN
+    zv(zf):="";
+    zfr(zf):=0;
+   END;
+   IF DIM(zv(zf))<18 THEN zv(zf):=zv(zf)+zch; END;
+   zerr:="";
+  END;
+
+  IF zkey==19 THEN
+   zfr(zf):=0;
+   zs:=zv(zf);
+   IF DIM(zs)<=1 THEN
+    zv(zf):="";
+   ELSE
+    zv(zf):=LEFT(zs,DIM(zs)-1);
+   END;
+  END;
+
+  IF zkey==2 OR zkey==12 THEN zf:=3-zf; END;
+
+  IF zkey==30 AND zf==1 THEN
+   IF TYPE(PARSEIP(zv(1)))<>6 THEN
+    zerr:="Invalid IP, e.g. 192.168.1.10";
+   ELSE
+    zf:=2;
+    zerr:="";
+   END;
+  ELSE
+   IF zb==6 OR zkey==30 THEN
+    zip:=PARSEIP(zv(1));
+    zp:=PARSEMASK(zv(2));
+    IF TYPE(zip)<>6 THEN
+     zf:=1;
+     zerr:="Invalid IP, e.g. 192.168.1.10";
+    ELSE
+     IF zp<0 THEN
+      zf:=2;
+      zerr:="Invalid mask, e.g. 255.255.255.0 or 24";
+     ELSE
+      zip(5):=zp;
+      RETURN zip;
+     END;
+    END;
+   END;
+  END;
+ UNTIL 0;
+END;
+
+// ---------- main ----------
+
+EXPORT START()
+BEGIN
+ LOCAL zents, zcur, zofs, zn;
+ LOCAL zev, zb, zen, zy;
+ LOCAL zk, zfirst;
+ zents:={};
+ zcur:=1;
+ zofs:=0;
+
+ zen:=ASK("Add IP #1","","24",0);
+ IF TYPE(zen)==6 THEN zents(1):=zen; END;
+
+ REPEAT
+  zn:=SIZE(zents);
+  IF zcur>zn THEN zcur:=zn; END;
+  IF zcur<1 THEN zcur:=1; END;
+  IF zcur<=zofs THEN zofs:=zcur-1; END;
+  IF zcur>zofs+11 THEN zofs:=zcur-11; END;
+  IF zofs<0 THEN zofs:=0; END;
+  DRAWMAIN(zents,zcur,zofs);
+
+  zev:=WAIT(-1);
+  zb:=0;
+  zfirst:="";
+  IF ISTAP(zev) THEN
+   zy:=zev(3);
+   IF zy>=220 THEN
+    zb:=MIN(6,FLOOR(zev(2)/53)+1);
+   ELSE
+    IF zy>=35 AND zy<35+11*16 THEN
+     zk:=zofs+FLOOR((zy-35)/16)+1;
+     IF zk<=zn THEN zcur:=zk; END;
+    END;
+   END;
+  ELSE
+   IF TYPE(zev)<>6 THEN
+    IF zev==50 THEN zb:=1; END;
+    // a number key starts a new IP with that digit already typed
+    zfirst:=KEYCH(zev);
+    IF DIM(zfirst)>0 THEN
+     IF INSTRING("0123456789",zfirst)>0 THEN
+      zb:=1;
+     ELSE
+      zfirst:="";
+     END;
+    END;
+    IF zev==19 THEN zb:=3; END;
+    IF zev==30 THEN zb:=4; END;
+    IF zev==4 THEN zb:=6; END;
+    IF zev==2 AND zcur>1 THEN zcur:=zcur-1; END;
+    IF zev==12 AND zcur<zn THEN zcur:=zcur+1; END;
+   END;
+  END;
+
+  IF zb==1 THEN
+   IF zn>0 THEN
+    zen:=zents(zn);
+    zen:=ASK("Add IP #"+N2S(zn+1),zfirst,N2S(zen(5)),0);
+   ELSE
+    zen:=ASK("Add IP #1",zfirst,"24",0);
+   END;
+   IF TYPE(zen)==6 THEN
+    zents(zn+1):=zen;
+    zcur:=zn+1;
+   END;
+  END;
+  IF zb==2 AND zn>0 THEN
+   zen:=zents(zcur);
+   zen:=ASK("Edit IP #"+N2S(zcur),IP2S(zen),N2S(zen(5)),1);
+   IF TYPE(zen)==6 THEN zents(zcur):=zen; END;
+  END;
+  IF zb==3 AND zn>0 THEN
+   IF MSGBOX("Delete #"+N2S(zcur)+"  "+IP2S(zents(zcur))+" ?",1) THEN
+    zents:=DELAT(zents,zcur);
+   END;
+  END;
+  IF zb==4 AND zn>0 THEN INFO(zents(zcur)); END;
+  IF zb==5 AND zn>0 THEN SHOWLINES("Same Subnet",GROUPS(zents)); END;
+ UNTIL zb==6;
+END;

@@ -1,4 +1,4 @@
-"""Build the app's program file (IP Caculator.hpappprgm) from src/ipcalc.py.
+"""Build the app's program file (IP Caculator.hpappprgm) from src/IP Caculator.ppl.
 
 The HP Prime program file is: header (0x98 bytes, with 3 length fields),
 the source as UTF-16LE text, then a fixed trailer. The existing file in the
@@ -40,10 +40,8 @@ def build(template, source_text):
     return bytes(header) + text + trailer
 
 
-def wrapped_source():
-    code = open(os.path.join(HERE, "ipcalc.py"), encoding="utf-8").read().rstrip("\n")
-    return ("#PYTHON IPApp\n" + code + "\n\nmain()\n#END\n\n"
-            "EXPORT START()\nBEGIN\n PYTHON(IPApp);\nEND;\n")
+def source():
+    return open(os.path.join(HERE, "IP Caculator.ppl"), encoding="utf-8").read()
 
 
 if __name__ == "__main__":
@@ -53,6 +51,6 @@ if __name__ == "__main__":
         assert build(data, text.decode("utf-16-le")) == data, "round-trip mismatch"
         print("round-trip OK:", sys.argv[2])
     else:
-        data = build(open(APP, "rb").read(), wrapped_source())
+        data = build(open(APP, "rb").read(), source())
         open(APP, "wb").write(data)
         print("wrote", os.path.normpath(APP), len(data), "bytes")
