@@ -28,10 +28,8 @@ Based on *A simple IPv4 calculator* v0.3 by Massimo A. Santin.
 | File | Purpose |
 |------|---------|
 | `src/IP Caculator.ppl` | All the code (HP PPL) |
-| `src/build_prgm.py` | Builds `IP Caculator.hpappdir/IP Caculator.hpappprgm` from the `.ppl` source |
-| `src/make_icon.py` | Generates the 38×38 `icon.png` |
 
-After editing `IP Caculator.ppl`, run `python3 src/build_prgm.py`, then drag the app folder onto the calculator again.
+After editing `IP Caculator.ppl`, run `python3 ../tools/build_prgm.py .` (the shared builder in `Content/tools/`), then drag the app folder onto the calculator again.
 
 ---
 
@@ -61,6 +59,7 @@ When the app opens, it shows the input screen for the first IP:
 | **Enter** | Next field / OK |
 | **Up/Down** or tap a field | Switch field |
 | **Esc** / **Cancel** | Cancel |
+| **Help** | Open the manual |
 
 - A grey value is a default (the previous mask, or the IP when editing). Typing replaces it, **Del** edits it, **Enter** keeps it.
 - On the main screen, pressing a **number key** opens this screen with that digit already typed. For example, **5** gives `5_`.
@@ -88,6 +87,7 @@ IP Calculator                 3 IP(s)
 | **Del** (or `Del` key) | Delete the selected IP |
 | **Info** (or `Enter`) | Full details of the selected IP |
 | **Calc** | Show which IPs are in the same subnet |
+| **Help** | Open the manual |
 | **Quit** (or `Esc`) | Leave the app |
 
 Tap a row or use **Up/Down** to select it.
@@ -134,6 +134,11 @@ Usable hosts  254
 | **Broadcast** | Broadcast address (`IP OR wildcard`) |
 | **Usable hosts** | Number of usable hosts, 2^(32 − prefix) − 2 |
 
+### Help and Info
+
+- **Help** opens the built-in manual from the main screen or the input screen. **Up/Down** scroll one line, **Left/Right** one page, and **Esc**, **Help** or **Back** closes it.
+- **Shift Apps (Info)** shows the app note: a one-page overview with the main keys.
+
 ---
 
 ## 4. Notes
@@ -141,4 +146,4 @@ Usable hosts  254
 - Two IPs count as being in the same subnet only if they have the same network address **and** the same prefix length. For example, `10.1.1.1/16` and `10.2.2.2/8` are in different groups.
 - For `/31` (point-to-point, RFC 3021) the app shows 2 hosts. For `/32` it shows 1 host. First/Last usable are then the network and broadcast addresses.
 - The IP list is kept only while the app is running.
-- The icon is `IP Caculator.hpappdir/icon.png` (38×38). Regenerate it with `python3 src/make_icon.py icon.png`.
+- The icon is `IP Caculator.hpappdir/icon.png` (38×38).

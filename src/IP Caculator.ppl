@@ -1,6 +1,6 @@
 // IP Caculator - multi-IP subnet calculator for the HP Prime (HP PPL)
 // Main screen menu: [+] [Edit] [Del] [Info] [Calc] [Quit]
-// Keys: + add, Enter info, Del delete, Up/Down select, Esc quit
+// Keys: + add, Enter info, Del delete, Up/Down select, Help manual, Esc quit
 // All maths uses ordinary real numbers (no Base/Bits settings).
 // An entry is a list {o1,o2,o3,o4,prefix}.
 
@@ -195,9 +195,12 @@ BEGIN
    IF zev(3)>=220 AND zev(2)>=265 THEN zb:=6; END;
   ELSE
    IF TYPE(zev)<>6 THEN
-    IF zev==4 OR zev==30 THEN zb:=6; END;
+    IF zev==4 OR zev==30 OR zev==3 THEN zb:=6; END;
     IF zev==2 AND zscr>0 THEN zscr:=zscr-1; END;
     IF zev==12 AND zscr+12<zn THEN zscr:=zscr+1; END;
+    // Left / Right: one page
+    IF zev==7 THEN zscr:=MAX(0,zscr-12); END;
+    IF zev==8 THEN zscr:=MAX(0,MIN(zscr+12,zn-12)); END;
    END;
   END;
  UNTIL zb==6;
@@ -215,6 +218,7 @@ BEGIN
  TEXTOUT_P("Network",G0,190,20,1,RGB(110,110,110));
  IF zn==0 THEN
   TEXTOUT_P("No IPs yet. Tap + or type a number.",G0,30,100,2,RGB(110,110,110));
+  TEXTOUT_P("Help: how to use this app",G0,30,120,2,RGB(110,110,110));
  END;
  FOR zi FROM 1 TO 11 DO
   zk:=zofs+zi;
@@ -250,6 +254,58 @@ BEGIN
    {"Last usable",IP2S(zc(7))},
    {"Broadcast",IP2S(zc(8))},
    {"Usable hosts",N2S(zc(9))}});
+END;
+
+// user manual (Help key on the main and input screens)
+LOCAL HELP()
+BEGIN
+ SHOWLINES("IP Calculator Help",
+  {"Enter IPv4 addresses with a mask.",
+   "The app works out each subnet and",
+   "groups IPs that share a subnet.",
+   "",
+   "*Main screen",
+   {"+  or  0-9","add an IP"},
+   {"Edit","change the selected IP"},
+   {"Del","delete the selected IP"},
+   {"Info, Enter","details of the selected IP"},
+   {"Calc","group all IPs by subnet"},
+   {"Up / Down","select (or tap a row)"},
+   {"Quit, Esc","leave the app"},
+   "",
+   "*Input screen",
+   {"0-9  .","type the address"},
+   {"Del","backspace"},
+   {"Up / Down","switch field (or tap it)"},
+   {"Enter","IP → mask → OK"},
+   {"Esc","cancel"},
+   "Mask: 24, /24 or 255.255.255.0",
+   "Add: the mask of the last IP is",
+   "offered again.",
+   "Edit: the grey IP is replaced by",
+   "the first key you type.",
+   "",
+   "*Info",
+   {"Netmask","mask and prefix length"},
+   {"Wildcard","inverted mask (ACLs)"},
+   {"Network","first address of subnet"},
+   {"Broadcast","last address of subnet"},
+   {"Usable hosts","2^(32 - prefix) - 2"},
+   "/31: both addresses usable",
+   "(RFC 3021). /32: a single host.",
+   "",
+   "*Calc",
+   "Lists every subnet with its IPs:",
+   "shared subnets first, then the",
+   "subnets that hold a single IP.",
+   "",
+   "*This help",
+   {"Up / Down","scroll one line"},
+   {"Left / Right","previous / next page"},
+   {"Esc, Help","close"},
+   "",
+   "Run from Home view. Calculations",
+   "do not change Base/Bits settings."});
 END;
 
 // group entries by network address + prefix; returns lines for SHOWLINES
@@ -431,6 +487,7 @@ BEGIN
   END;
 
   IF zb==5 OR zkey==4 THEN RETURN 0; END;
+  IF zkey==3 THEN HELP(); END;
 
   zch:="";
   IF zkey>=0 THEN zch:=KEYCH(zkey); END;
@@ -534,6 +591,7 @@ BEGIN
     IF zev==19 THEN zb:=3; END;
     IF zev==30 THEN zb:=4; END;
     IF zev==4 THEN zb:=6; END;
+    IF zev==3 THEN HELP(); END;
     IF zev==2 AND zcur>1 THEN zcur:=zcur-1; END;
     IF zev==12 AND zcur<zn THEN zcur:=zcur+1; END;
    END;
